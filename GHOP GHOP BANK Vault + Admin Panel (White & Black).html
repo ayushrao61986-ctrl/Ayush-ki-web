@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>GHOP GHOP BANK — Vault & Admin Panel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --surface-white: #FFFFFF;
+      --surface-muted: #F8FAFC;
+      --ink-black: #09090B;
+      --ink-pure: #000000;
+      --border-ink: #09090B;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background-color: var(--surface-muted);
+      color: var(--ink-black);
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    body {
+      background-image:
+        radial-gradient(circle at 50% -15%, rgba(9, 9, 11, 0.08), transparent 48%),
+        radial-gradient(circle at 90% 25%, rgba(9, 9, 11, 0.05), transparent 42%);
+      padding-top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 2rem);
+    }
+
+    button, [role="button"], label[for] {
+      touch-action: manipulation;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .font-serif-ink { font-family: 'Cinzel', serif; }
+    .font-display { font-family: 'Orbitron', sans-serif; }
+
+    .mono-card-shadow {
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.14), 0 0 0 1px rgba(9, 9, 11, 0.08);
+    }
+
+    .ink-btn {
+      background: #09090B;
+      color: #FFFFFF;
+      border: 2px solid #09090B;
+      transition: transform 0.08s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .ink-btn:hover {
+      background: #000000;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+    }
+
+    .ink-btn:active {
+      transform: scale(0.98);
+    }
+
+    .atm-key {
+      background: #FFFFFF;
+      border: 2px solid #09090B;
+      color: #09090B;
+      box-shadow: 0 3px 0 #09090B;
+      transition: transform 0.07s ease, background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .atm-key:hover {
+      background: #09090B;
+      color: #FFFFFF;
+    }
+
+    .atm-key:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #09090B;
+    }
+
+    @keyframes vault-shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+
+    .vault-shake {
+      animation: vault-shake 0.36s ease-in-out;
+    }
+
+    .card-fallback-bg {
+      background:
+        radial-gradient(circle at 15% 20%, rgba(255, 255, 255, 0.12), transparent 44%),
+        radial-gradient(circle at 88% 85%, rgba(255, 255, 255, 0.08), transparent 48%),
+        linear-gradient(135deg, #09090B 0%, #18181B 52%, #000000 100%);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-black selection:text-white">
+  <!-- Non-blocking Toast -->
+  <div
+    id="errorToast"
+    role="alert"
+    class="pointer-events-none fixed top-3 left-1/2 z-50 hidden w-[92%] max-w-xl -translate-x-1/2 rounded-2xl border-2 border-[#09090B] bg-[#FFFFFF] px-4 py-2.5 text-xs font-bold text-[#09090B] shadow-2xl"
+  ></div>
+
+  <div class="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 sm:px-6 lg:px-8">
+    <!-- Top Bar -->
+    <header class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#09090B] bg-[#FFFFFF] px-4 py-3.5 mono-card-shadow">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span id="lockStatusDot" class="inline-block h-2.5 w-2.5 rounded-full bg-[#09090B]"></span>
+          <p id="lockStatusText" class="font-display text-[10px] font-extrabold tracking-[0.22em] text-zinc-600 uppercase">
+            LOCKED
+          </p>
+        </div>
+        <h1 class="font-serif-ink truncate text-lg font-black tracking-[0.14em] text-[#09090B] sm:text-2xl">
+          GHOP GHOP BANK
+        </h1>
+      </div>
+
+      <div class="flex shrink-0 items-center gap-2">
+        <button
+          id="switchVaultBtn"
+          type="button"
+          data-action="lock-player"
+          class="hidden rounded-xl border-2 border-[#09090B] bg-[#F8FAFC] px-3 py-2 font-display text-[10px] font-extrabold tracking-wider text-[#09090B] uppercase transition hover:bg-[#09090B] hover:text-white"
+        >
+          Lock Vault
+        </button>
+        <button
+          id="soundToggleBtn"
+          type="button"
+          data-action="toggle-sound"
+          aria-label="Toggle Sound"
+          class="rounded-xl border-2 border-[#09090B] bg-[#FFFFFF] px-3 py-2 text-xs font-extrabold text-[#09090B] transition hover:bg-[#09090B] hover:text-white"
+        >
+          🔊
+        </button>
+        <button
+          id="adminPanelBtn"
+          type="button"
+          data-action="open-admin-gate"
+          class="ink-btn rounded-xl px-4 py-2 font-display text-[10px] font-extrabold tracking-wider uppercase"
+        >
+          Admin 2467
+        </button>
+      </div>
+    </header>
+
+    <!-- Status Banner -->
+    <div
+      id="statusBanner"
+      class="hidden rounded-2xl border-2 border-[#09090B] bg-[#FFFFFF] px-4 py-3 text-xs font-bold text-[#09090B] mono-card-shadow"
+    ></div>
+
+    <!-- PLAYER VAULT LOCK / UNLOCK GATE (STRICT EXISTING PIN ONLY, AUTO-UNLOCK ON 4TH DIGIT) -->
+    <section id="playerGateView" class="mx-auto w-full max-w-xl space-y-5 rounded-3xl border-2 border-[#09090B] bg-[#FFFFFF] p-6 mono-card-shadow sm:p-8">
+      <div class="border-b-2 border-[#09090B]/15 pb-4">
+        <p class="font-display text-[10px] font-extrabold tracking-[0.24em] text-zinc-500 uppercase">
+          Strict PIN-Only Authentication
+        </p>
+        <h2 class="font-serif-ink mt-1 text-2xl font-black text-[#09090B]">
+          Unlock Bank Vault
+        </h2>
+        <p class="mt-1 text-xs font-medium text-zinc-600">
+          Only registered 4-digit PINs assigned in Admin Panel (2467) unlock a vault. Auto-unlocks immediately on the 4th digit.
+        </p>
+      </div>
+
+      <div class="space-y-4">
+        <div class="flex items-center justify-between rounded-2xl border-2 border-[#09090B] bg-[#F8FAFC] px-4 py-3">
+          <span class="text-xs font-extrabold tracking-wider text-[#09090B] uppercase">4-Digit Vault PIN</span>
+          <span id="playerGatePinDisplay" class="font-display text-lg font-black tracking-[0.42em] text-[#09090B]">
+            ••••
+          </span>
+        </div>
+
+        <p id="playerGateAutoTip" class="text-center text-[11px] font-bold tracking-wider text-zinc-600">
+          Registered PIN required — auto-unlocks immediately on 4th digit.
+        </p>
+
+        <div id="playerGateKeypad" class="grid grid-cols-3 gap-2.5 sm:gap-3"></div>
+
+        <p
+          id="playerGateError"
+          class="hidden rounded-xl border-2 border-[#09090B] bg-[#09090B] px-3.5 py-2.5 text-center text-xs font-bold text-white"
+        ></p>
+      </div>
+    </section>
+
+    <!-- UNLOCKED PLAYER VAULT (WIDE RESPONSIVE GRID) -->
+    <section id="playerVaultView" class="hidden grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div class="space-y-4 lg:col-span-7">
+        <!-- Clean Uploadable Card (NO cardholder overlay, NO PIN printed) -->
+        <div class="overflow-hidden rounded-3xl border-2 border-[#09090B] bg-[#FFFFFF] mono-card-shadow">
+          <div class="relative">
+            <img
+              id="vaultCardImage"
+              alt="GHOP GHOP BANK Card"
+              class="hidden aspect-[16/10] w-full object-cover"
+            />
+            <div id="vaultCardFallback" class="card-fallback-bg flex aspect-[16/10] flex-col justify-between p-6 text-white sm:p-8">
+              <div class="flex items-center justify-between">
+                <span class="rounded-lg border border-white/35 bg-black/60 px-3 py-1 font-display text-[10px] font-bold tracking-widest uppercase">
+                  GHOP GHOP BANK
+                </span>
+                <span class="font-serif-ink text-xs font-extrabold tracking-widest text-zinc-200">
+                  BLACK EDITION
+                </span>
+              </div>
+              <div class="text-center">
+                <p class="font-serif-ink text-2xl font-black tracking-[0.2em] text-white sm:text-3xl">
+                  GHOP GHOP BANK
+                </p>
+                <p class="mt-1.5 text-[11px] font-semibold tracking-[0.28em] text-zinc-300 uppercase">
+                  Private Vault Card
+                </p>
+              </div>
+              <div class="flex items-center justify-between font-display text-[10px] font-bold tracking-[0.22em] text-zinc-300">
+                <span>VAULT ACTIVE</span>
+                <span>VERIFIED PIN</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-4 border-t-2 border-[#09090B] bg-[#FFFFFF] px-5 py-4">
+            <div>
+              <p class="text-[10px] font-extrabold tracking-[0.22em] text-zinc-500 uppercase">Account</p>
+              <p id="activePlayerLabel" class="font-display text-sm font-black tracking-[0.18em] text-[#09090B]">••••</p>
+            </div>
+            <div class="text-right">
+              <p class="text-[10px] font-extrabold tracking-[0.22em] text-zinc-500 uppercase">Live Balance</p>
+              <p id="liveBalanceValue" class="font-display text-3xl font-black text-[#09090B]">₹0</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card Image Upload + Lock -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <label
+            for="cardUploadInput"
+            class="rounded-xl border-2 border-[#09090B] bg-[#FFFFFF] px-4 py-2.5 text-xs font-extrabold text-[#09090B] transition hover:bg-[#09090B] hover:text-white"
+          >
+            Upload Card (1000070632.png)
+          </label>
+          <input id="cardUploadInput" type="file" accept="image/*" class="hidden" />
+          <button
+            type="button"
+            data-action="lock-player"
+            class="rounded-xl border-2 border-[#09090B] bg-[#F8FAFC] px-4 py-2.5 font-display text-[10px] font-extrabold tracking-wider text-[#09090B] uppercase hover:bg-[#09090B] hover:text-white"
+          >
+            Lock Vault
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-4 lg:col-span-5">
+        <!-- One-Time Redeem Code Input (NO public catalog) -->
+        <div class="space-y-3 rounded-3xl border-2 border-[#09090B] bg-[#FFFFFF] p-5 mono-card-shadow">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-xs font-black tracking-[0.18em] text-[#09090B] uppercase">
+              Redeem Code
+            </h2>
+            <span class="rounded-md bg-[#09090B] px-2 py-0.5 text-[10px] font-bold text-white">One-Time Use</span>
+          </div>
+          <div class="flex gap-2">
+            <input
+              id="redeemCodeInput"
+              type="text"
+              placeholder="Enter Admin Code"
+              class="w-full rounded-xl border-2 border-[#09090B] bg-[#F8FAFC] px-3.5 py-2.5 font-mono text-xs font-bold tracking-wider text-[#09090B] placeholder-zinc-400 uppercase outline-none focus:bg-white"
+            />
+            <button
+              type="button"
+              data-action="redeem-code"
+              class="ink-btn shrink-0 rounded-xl px-4 py-2.5 font-display text-xs font-black uppercase"
+            >
+              Redeem
+            </button>
+          </div>
+        </div>
+
+        <!-- Direct Instant PIN-Verified Withdrawal (NO pending request) -->
+        <div class="space-y-3 rounded-3xl border-2 border-[#09090B] bg-[#FFFFFF] p-5 mono-card-shadow">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-xs font-black tracking-[0.18em] text-[#09090B] uppercase">
+              Instant Withdrawal
+            </h2>
+            <span class="text-[10px] font-bold text-zinc-600">Direct Deduction</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="withdrawAmountInput" class="block text-[10px] font-extrabold tracking-wider text-zinc-600 uppercase">
+                Amount (₹)
+              </label>
+              <input
+                id="withdrawAmountInput"
+                type="number"
+                min="1"
+                step="1"
+                placeholder="e.g. 20"
+                class="mt-1 w-full rounded-xl border-2 border-[#09090B] bg-[#F8FAFC] px-3 py-2 font-display text-sm font-black text-[#09090B] outline-none focus:bg-white"
+              />
+            </div>
+            <div class="flex flex-col justify-end">
+              <div class="rounded-xl border-2 border-[#09090B] bg-[#F8FAFC] px-3 py-2 text-right">
+                <p class="text-[9px] font-extrabold tracking-wider text-zinc-500 uppercase">PIN Verify</p>
+                <p id="withdrawPinDisplay" class="font-display text-sm font-black tracking-[0.35em] text-[#09090B]">
+                  ••••
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div id="withdrawKeypad" class="grid grid-cols-3 gap-2"></div>
+
+          <button
+            type="button"
+            data-action="instant-withdraw"
+            class="ink-btn w-full rounded-2xl px-4 py-3 font-display text-xs font-black tracking-[0.16em] uppercase"
+          >
+            Withdraw Now (Instant)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN PANEL GATE (PIN: 2467, AUTO-UNLOCK ON 4TH DIGIT) -->
+    <section id="adminGateView" class="mx-auto hidden w-full max-w-xl space-y-5 rounded-3xl border-2 border-[#09090B] bg-[#FFFFFF] p-6 mono-card-shadow sm:p-8">
+      <div class="flex items-center justify-between border-b-2 border-[#09090B]/15 pb-4">
+        <div>
+          <p class="font-display text-[10px] font-extrabold tracking-[0.24em] text-zinc-500 uppercase">
+            Restricted Access
+          </p>
+          <h2 class="font-serif-ink text-2xl font-black text-[#09090B]">
+            Admin Panel Gate
+          </h2>
+        </div>
+        <button
+          type="button"
+          data-action="exit-admin"
+          class="rounded-xl border-2 border-[#09090B] bg-[#F8FAFC] px-3.5 py-2 text-xs font-extrabold text-[#09090B] hover:bg-[#09090B] hover:text-white"
+        >
+          Back
+        </button>
+      </div>
+
+      <div class="rounded-2xl border-2 border-[#09090B] bg-[#F8FAFC] py-4 text-center">
+        <p class="text-[10px] font-extrabold tracking-[0.24em] text-zinc-500 uppercase">Enter Admin PIN</p>
+        <p id="adminGatePinDisplay" class="font-display mt-1 text-3xl font-black tracking-[0.45em] text-[#09090B]">
+          ••••
+        </p>
+        <p id="adminGateAutoTip" class="mt-1.5 text-[11px] font-bold tracking-wider text-zinc-600">
+          Auto-unlock triggers on 4th digit.
+        </p>
+      </div>
+
+      <div id="adminGateKeypad" class="grid grid-cols-3 gap-2.5 sm:gap-3"></div>
+
+      <p
+        id="adminGateError"
+        class="hidden rounded-xl border-2 border-[#09090B] bg-[#09090B] px-3.5 py-2.5 text-center text-xs font-bold text-white"
+      ></p>
+    </section>
+
+    <!-- ADMIN PANEL DASHBOARD -->
+    <section id="adminDashboardView" class="hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#09090B] bg-[#FFFFFF] px-5 py-4 mono-card-shadow">
+        <div>
+          <p class="font-display text-[10px] font-extrabold tracking-[0.24em] text-zinc-500 uppercase">
+            Authenticated · 2467
+          </p>
+          <h2 class="font-serif-ink text-xl font-black text-[#09090B]">
+            Admin Control Center
+          </h2>
+        </div>
+        <button
+          type="button"
+          data-action="exit-admin"
+          class="ink-btn rounded-xl px-4 py-2 font-display text-[10px] font-extrabold uppercase"
+        >
+          Exit Admin
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <!-- Auto-Generate One-Time Redeem Codes -->
+        <div class="space-y-3 rounded-3xl border-2 border-[#09090B] bg-[#FFFFFF] p-5 mono-card-shadow lg:col-span-5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="font-display text-xs font-black tracking-[0.18em] text-[#09090B] uppercase">
+              Auto-Generate Code
+            </h3>
+            <button
+              type="button"
+              data-action="expire-all-codes"
+              class="rounded-lg border-2 border-[#09090B] bg-[#F8FAFC] px-2.5 py-1 text-[10px] font-extrabold text-[#09090B] hover:bg-[#09090B] hover:text-white"
+            >
+              Expire All
+            </button>
+          </div>
+
+          <div class="flex gap-2">
+            <input
+              id="adminCodeAmountInput"
+              type="number"
+              min="1"
+              step="1"
+              value="20"
+              placeholder="Amount ₹ (e.g. 10, 20, 30)"
+              class="w-full rounded-xl border-2 border-[#09090B] bg-[#F8FAFC] px-3 py-2.5 font-display text-sm font-black text-[#09090B] outline-none focus:bg-white"
+            />
+            <button
+              type="button"
+              data-action="admin-generate-code"
+              class="ink-btn shrink-0 rounded-xl px-4 py-2.5 font-display text-xs font-black uppercase"
+            >
+              Generate
+            </button>
+          </div>
+
+          <div id="adminCodesList" class="max-h-96 space-y-2 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Register / Edit PIN Accounts + Directory -->
+        <div class="space-y-5 lg:col-span-7">
+          <div class="space-y-3 rounded-3xl border-2 border-[#09090B] bg-[#FFFFFF] p-5 mono-card-shadow">
+            <div class="flex items-center justify-between">
+              <h3 id="adminAccountFormTitle" class="font-display text-xs font-black tracking-[0.18em] text-[#09090B] uppercase">
+                Register / Edit PIN Account
+              </h3>
+              <button
+                type="button"
+                data-action="reset-admin-account-form"
+                class="rounded-lg border border-[#09090B]/40 px-2.5 py-1 text-[10px] font-bold text-zinc-700 hover:bg-[#09090B] hover:text-white"
+              >
+                Clear Form
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <input
+                id="adminPlayerPinInput"
+                type="text"
+                inputmode="numeric"
+                maxlength="4"
+                placeholder="4-Digit PIN (Required)"
+                class="rounded-xl border-2 border-[#09090B] bg-[#F8FAFC] px-3.5 py-2.5 font-display text-xs font-black tracking-[0.3em] text-[#09090B] placeholder-zinc-400 outline-none focus:bg-white"
+              />
+              <input
+                id="adminPlayerNameInput"
+                type="text"
+                maxlength="24"
+                placeholder="Optional Label (e.g. VIP)"
+                class="rounded-xl border-2 border-[#09090B] bg-[#F8FAFC] px-3.5 py-2.5 text-xs font-bold text-[#09090B] placeholder-zinc-400 outline-none focus:bg-white"
+              />
+            </div>
+
+            <div class="flex gap-2">
+              <input
+                id="adminPlayerBalanceInput"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="Initial / Add ₹ (0)"
+                class="w-full rounded-xl border-2 border-[#09090B] bg-[#F8FAFC] px-3.5 py-2.5 font-display text-xs font-black text-[#09090B] outline-none focus:bg-white"
+              />
+              <button
+                type="button"
+                data-action="admin-save-player"
+                class="ink-btn shrink-0 rounded-xl px-5 py-2.5 font-display text-xs font-black uppercase"
+              >
+                Save PIN
+              </button>
+            </div>
+          </div>
+
+          <!-- Searchable Account Directory -->
+          <div class="space-y-3 rounded-3xl border-2 border-[#09090B] bg-[#FFFFFF] p-5 mono-card-shadow">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-display text-xs font-black tracking-[0.18em] text-[#09090B] uppercase">
+                Registered PIN Accounts
+              </h3>
+              <button
+                type="button"
+                data-action="toggle-all-pins"
+                class="rounded-lg border-2 border-[#09090B] bg-[#F8FAFC] px-3 py-1 text-[10px] font-extrabold text-[#09090B] hover:bg-[#09090B] hover:text-white"
+              >
+                Show / Hide PINs
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <input
+                id="adminPlayerSearchInput"
+                type="text"
+                placeholder="Search PIN or label..."
+                class="min-w-0 flex-1 rounded-xl border-2 border-[#09090B] bg-[#F8FAFC] px-3.5 py-2 text-xs font-bold text-[#09090B] placeholder-zinc-400 outline-none focus:bg-white"
+              />
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-extrabold tracking-wider text-zinc-600 uppercase">Custom ₹:</span>
+                <input
+                  id="adminCustomDeltaInput"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value="25"
+                  class="w-20 rounded-xl border-2 border-[#09090B] bg-[#F8FAFC] px-2.5 py-2 font-display text-xs font-black text-[#09090B] outline-none"
+                />
+              </div>
+            </div>
+
+            <div id="adminPlayersList" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const ADMIN_PIN = '2467';
+
+      function $(id) {
+        return document.getElementById(id) || null;
+      }
+
+      // Non-blocking toast
+      let toastTimer = null;
+      function showToast(msg) {
+        try {
+          const el = $('errorToast');
+          if (!el) return;
+          el.textContent = String(msg || 'Recovered.');
+          el.classList.remove('hidden');
+          if (toastTimer) clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+        } catch {
+          // Ignore
+        }
+      }
+
+      // Global error handlers
+      window.addEventListener('error', (e) => {
+        showToast(e && e.message ? `Error: ${e.message}` : 'Runtime error recovered.');
+      });
+      window.addEventListener('unhandledrejection', (e) => {
+        const msg = e && e.reason ? (e.reason.message || String(e.reason)) : 'Async error';
+        showToast(`Recovered: ${msg}`);
+      });
+
+      // Strictly in-memory state (zero localStorage / sessionStorage), keyed by 4-digit PIN
+      const playersByPin = new Map(); // pin -> { pin, label, balance }
+      const codesMap = new Map();       // code -> { amount, status: 'AVAILABLE' | 'USED' | 'EXPIRED', createdAt }
+      const revealedPins = new Set();   // PINs currently revealed in Admin
+      const pinBuffers = {
+        playerGate: '',
+        withdraw: '',
+        adminGate: ''
+      };
+
+      let viewMode = 'PLAYER_GATE'; // 'PLAYER_GATE' | 'PLAYER_VAULT' | 'ADMIN_GATE' | 'ADMIN_DASHBOARD'
+      let activePlayerPin = null;
+      let editingPlayerPin = null;
+      let soundEnabled = true;
+      let uploadedCardUrl = null;
+      let playerSearchQuery = '';
+      let autoVerifyLock = false;
+      let autoClearTimer = null;
+
+      // Web Audio API sound effects
+      let audioCtx = null;
+      function playTone(freq, duration = 0.11, type = 'triangle', gainPeak = 0.08, delay = 0) {
+        if (!soundEnabled) return;
+        try {
+          const Ctor = window.AudioContext || window.webkitAudioContext;
+          if (!Ctor) return;
+          if (!audioCtx) audioCtx = new Ctor();
+          if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+          const now = audioCtx.currentTime + delay;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch {
+          // Ignore audio errors
+        }
+      }
+
+      const SFX = {
+        key: () => playTone(740, 0.05, 'triangle', 0.06),
+        erase: () => playTone(360, 0.06, 'sine', 0.05),
+        unlock: () => {
+          playTone(523.25, 0.1, 'triangle', 0.09, 0);
+          playTone(783.99, 0.16, 'triangle', 0.09, 0.1);
+        },
+        success: () => {
+          playTone(587.33, 0.08, 'triangle', 0.09, 0);
+          playTone(880, 0.12, 'triangle', 0.09, 0.08);
+          playTone(1174.66, 0.2, 'sine', 0.11, 0.17);
+        },
+        error: () => {
+          playTone(240, 0.13, 'sawtooth', 0.06, 0);
+          playTone(160, 0.18, 'sawtooth', 0.06, 0.11);
+        }
+      };
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (ch) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+      }
+
+      function copyText(text, onDone) {
+        const val = String(text || '');
+        if (!val) return;
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(val).then(onDone).catch(() => fallbackCopy(val, onDone));
+            return;
+          }
+        } catch {
+          // Fallback
+        }
+        fallbackCopy(val, onDone);
+      }
+
+      function fallbackCopy(val, onDone) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = val;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          if (typeof onDone === 'function') onDone();
+        } catch {
+          showToast(`Code: ${val}`);
+        }
+      }
+
+      function setBanner(msg) {
+        const el = $('statusBanner');
+        if (!el) return;
+        if (!msg) {
+          el.classList.add('hidden');
+          el.textContent = '';
+          return;
+        }
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      }
+
+      function setInlineError(id, msg) {
+        const el = $(id);
+        if (!el) return;
+        if (!msg) {
+          el.classList.add('hidden');
+          el.textContent = '';
+          return;
+        }
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      }
+
+      function maskPin(pin) {
+        const len = Math.min(4, String(pin || '').length);
+        return '●'.repeat(len) + '•'.repeat(4 - len);
+      }
+
+      function renderKeypad(containerId, targetKey) {
+        const el = $(containerId);
+        if (!el) return;
+        const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'CLR', '0', 'DEL'];
+        el.innerHTML = keys.map((k) => {
+          const label = k === 'DEL' ? '⌫ Erase' : k === 'CLR' ? 'Clear' : k;
+          const extra = (k === 'CLR' || k === 'DEL') ? 'text-[11px] font-extrabold' : 'font-display text-base font-black';
+          return `
+            <button
+              type="button"
+              data-action="keypad"
+              data-target="${targetKey}"
+              data-key="${k}"
+              class="atm-key rounded-xl py-3.5 ${extra}"
+            >
+              ${label}
+            </button>
+          `;
+        }).join('');
+      }
+
+      function syncPinDisplays() {
+        if ($('playerGatePinDisplay')) $('playerGatePinDisplay').textContent = maskPin(pinBuffers.playerGate);
+        if ($('withdrawPinDisplay')) $('withdrawPinDisplay').textContent = maskPin(pinBuffers.withdraw);
+        if ($('adminGatePinDisplay')) $('adminGatePinDisplay').textContent = maskPin(pinBuffers.adminGate);
+      }
+
+      function setAutoTip(id, text) {
+        const el = $(id);
+        if (el) el.textContent = text;
+      }
+
+      function triggerShake(id) {
+        const el = $(id);
+        if (!el) return;
+        el.classList.remove('vault-shake');
+        void el.offsetWidth;
+        el.classList.add('vault-shake');
+      }
+
+      // STRICT PIN-ONLY authentication: NO auto-create on unregistered PINs
+      function attemptPlayerAutoUnlock() {
+        if (autoVerifyLock) return;
+        const pin = pinBuffers.playerGate;
+        const account = /^\d{4}$/.test(pin) ? playersByPin.get(pin) : null;
+
+        if (!account) {
+          setInlineError('playerGateError', 'Invalid PIN — not registered in Admin Panel (2467). Auto-clearing...');
+          setAutoTip('playerGateAutoTip', 'Invalid PIN — auto-clearing...');
+          triggerShake('playerGateView');
+          SFX.error();
+          if (autoClearTimer) clearTimeout(autoClearTimer);
+          autoClearTimer = setTimeout(() => {
+            pinBuffers.playerGate = '';
+            syncPinDisplays();
+            setInlineError('playerGateError', '');
+            setAutoTip('playerGateAutoTip', 'Registered PIN required — auto-unlocks immediately on 4th digit.');
+          }, 700);
+          return;
+        }
+
+        autoVerifyLock = true;
+        setAutoTip('playerGateAutoTip', 'Auto-Unlocking Vault...');
+        showToast('Auto-Unlocking Vault...');
+        setTimeout(() => {
+          activePlayerPin = pin;
+          pinBuffers.playerGate = '';
+          pinBuffers.withdraw = '';
+          setInlineError('playerGateError', '');
+          setAutoTip('playerGateAutoTip', 'Registered PIN required — auto-unlocks immediately on 4th digit.');
+          viewMode = 'PLAYER_VAULT';
+          autoVerifyLock = false;
+          SFX.unlock();
+          syncViews();
+          setBanner(
+            account.label
+              ? `Unlocked vault for ${account.label} (••••${pin.slice(-2)}).`
+              : `Unlocked vault for PIN ••••${pin.slice(-2)}.`
+          );
+        }, 180);
+      }
+
+      function attemptAdminAutoUnlock() {
+        if (autoVerifyLock) return;
+        const pin = pinBuffers.adminGate;
+        autoVerifyLock = true;
+        setAutoTip('adminGateAutoTip', 'Auto-Unlocking Admin...');
+        showToast('Auto-Unlocking Admin Panel...');
+        setTimeout(() => {
+          if (pin !== ADMIN_PIN) {
+            setInlineError('adminGateError', 'Invalid PIN. Auto-clearing...');
+            setAutoTip('adminGateAutoTip', 'Invalid PIN — auto-clearing...');
+            triggerShake('adminGateView');
+            SFX.error();
+            pinBuffers.adminGate = '';
+            syncPinDisplays();
+            autoVerifyLock = false;
+            if (autoClearTimer) clearTimeout(autoClearTimer);
+            autoClearTimer = setTimeout(() => {
+              setInlineError('adminGateError', '');
+              setAutoTip('adminGateAutoTip', 'Auto-unlock triggers on 4th digit.');
+            }, 700);
+            return;
+          }
+          pinBuffers.adminGate = '';
+          setInlineError('adminGateError', '');
+          setAutoTip('adminGateAutoTip', 'Auto-unlock triggers on 4th digit.');
+          viewMode = 'ADMIN_DASHBOARD';
+          autoVerifyLock = false;
+          SFX.unlock();
+          syncViews();
+          setBanner('Admin Panel (2467) auto-unlocked.');
+        }, 200);
+      }
+
+      function getActivePlayer() {
+        return activePlayerPin ? playersByPin.get(activePlayerPin) || null : null;
+      }
+
+      function renderAdminCodes() {
+        const listEl = $('adminCodesList');
+        if (!listEl) return;
+        const entries = Array.from(codesMap.entries()).sort((a, b) => b[1].createdAt - a[1].createdAt);
+        if (!entries.length) {
+          listEl.innerHTML = '<p class="rounded-xl border-2 border-[#09090B]/15 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-zinc-500">No codes generated yet.</p>';
+          return;
+        }
+        listEl.innerHTML = entries.map(([code, meta]) => {
+          const badgeClass = meta.status === 'AVAILABLE'
+            ? 'bg-[#09090B] text-white'
+            : 'bg-zinc-200 text-zinc-600';
+          const expireBtn = meta.status === 'AVAILABLE'
+            ? `<button type="button" data-action="expire-code" data-code="${escapeHtml(code)}" class="rounded-lg border border-[#09090B] bg-white px-2 py-1 text-[10px] font-bold text-[#09090B] hover:bg-[#09090B] hover:text-white">Expire</button>`
+            : '';
+          return `
+            <div class="flex items-center justify-between gap-2 rounded-xl border-2 border-[#09090B]/20 bg-[#F8FAFC] px-3 py-2 text-xs">
+              <div class="min-w-0 flex-1">
+                <code class="font-mono font-bold ${meta.status === 'AVAILABLE' ? 'text-[#09090B]' : 'text-zinc-400 line-through'} break-all">${escapeHtml(code)}</code>
+                <span class="ml-1.5 font-extrabold text-[#09090B]">₹${meta.amount}</span>
+                <span class="ml-1.5 rounded px-1.5 py-0.5 text-[9px] font-extrabold ${badgeClass}">${meta.status}</span>
+              </div>
+              <div class="flex shrink-0 items-center gap-1">
+                ${expireBtn}
+                <button
+                  type="button"
+                  data-action="copy-code"
+                  data-code="${escapeHtml(code)}"
+                  class="rounded-lg border border-[#09090B] bg-[#09090B] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-zinc-800"
+                >
+                  Copy
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderAdminPlayers() {
+        const listEl = $('adminPlayersList');
+        if (!listEl) return;
+        const customDelta = Math.max(1, Math.floor(Number($('adminCustomDeltaInput')?.value) || 25));
+        const q = playerSearchQuery.trim().toLowerCase();
+
+        const players = Array.from(playersByPin.entries()).filter(([pin, p]) => {
+          if (!q) return true;
+          return pin.toLowerCase().includes(q) || (p.label || '').toLowerCase().includes(q);
+        });
+
+        if (!players.length) {
+          listEl.innerHTML = '<p class="rounded-xl border-2 border-[#09090B]/15 bg-[#F8FAFC] px-3 py-3 text-xs font-semibold text-zinc-500">No registered PIN accounts yet. Create one above to allow vault unlock.</p>';
+          return;
+        }
+
+        listEl.innerHTML = players.map(([pin, p]) => {
+          const isRevealed = revealedPins.has(pin);
+          const pinText = isRevealed ? pin : '••••';
+          const isActive = pin === activePlayerPin;
+          const labelText = p.label ? escapeHtml(p.label) : 'PIN Account';
+          return `
+            <div class="space-y-2.5 rounded-2xl border-2 ${isActive ? 'border-[#09090B] bg-white' : 'border-[#09090B]/30 bg-[#F8FAFC]'} p-3.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <p class="font-serif-ink truncate text-sm font-black text-[#09090B]">${labelText}</p>
+                    ${isActive ? '<span class="rounded bg-[#09090B] px-1.5 py-0.5 text-[9px] font-extrabold text-white">ACTIVE</span>' : ''}
+                  </div>
+                  <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                    <span class="font-display text-xs font-extrabold tracking-widest text-zinc-700">PIN: ${escapeHtml(pinText)}</span>
+                    <button
+                      type="button"
+                      data-action="toggle-player-pin"
+                      data-pin="${escapeHtml(pin)}"
+                      class="rounded border border-[#09090B] bg-white px-2 py-0.5 text-[9px] font-extrabold text-[#09090B]"
+                    >
+                      ${isRevealed ? 'Hide' : 'Show'}
+                    </button>
+                    <button
+                      type="button"
+                      data-action="edit-player"
+                      data-pin="${escapeHtml(pin)}"
+                      class="rounded border border-[#09090B] bg-white px-2 py-0.5 text-[9px] font-extrabold text-[#09090B]"
+                    >
+                      Edit
+                    </button>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <p class="font-display text-lg font-black text-[#09090B]">₹${p.balance}</p>
+                  <button
+                    type="button"
+                    data-action="remove-player"
+                    data-pin="${escapeHtml(pin)}"
+                    class="mt-1 rounded-lg border border-[#09090B] bg-white px-2.5 py-0.5 text-[10px] font-extrabold text-[#09090B] hover:bg-[#09090B] hover:text-white"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-action="admin-adjust" data-pin="${escapeHtml(pin)}" data-delta="10" class="rounded-lg border border-[#09090B] bg-white px-2.5 py-1 font-display text-[10px] font-bold text-[#09090B] hover:bg-[#09090B] hover:text-white">+₹10</button>
+                <button type="button" data-action="admin-adjust" data-pin="${escapeHtml(pin)}" data-delta="-10" class="rounded-lg border border-[#09090B] bg-white px-2.5 py-1 font-display text-[10px] font-bold text-[#09090B] hover:bg-[#09090B] hover:text-white">-₹10</button>
+                <button type="button" data-action="admin-adjust" data-pin="${escapeHtml(pin)}" data-delta="20" class="rounded-lg border border-[#09090B] bg-white px-2.5 py-1 font-display text-[10px] font-bold text-[#09090B] hover:bg-[#09090B] hover:text-white">+₹20</button>
+                <button type="button" data-action="admin-adjust" data-pin="${escapeHtml(pin)}" data-delta="50" class="rounded-lg border border-[#09090B] bg-white px-2.5 py-1 font-display text-[10px] font-bold text-[#09090B] hover:bg-[#09090B] hover:text-white">+₹50</button>
+                <button type="button" data-action="admin-adjust" data-pin="${escapeHtml(pin)}" data-delta="${customDelta}" class="rounded-lg border border-[#09090B] bg-[#09090B] px-2.5 py-1 font-display text-[10px] font-bold text-white">+₹${customDelta}</button>
+                <button type="button" data-action="admin-adjust" data-pin="${escapeHtml(pin)}" data-delta="${-customDelta}" class="rounded-lg border border-[#09090B] bg-white px-2.5 py-1 font-display text-[10px] font-bold text-[#09090B] hover:bg-[#09090B] hover:text-white">-₹${customDelta}</button>
+                <button type="button" data-action="admin-set-balance" data-pin="${escapeHtml(pin)}" class="rounded-lg border border-[#09090B] bg-white px-2.5 py-1 font-display text-[10px] font-bold text-[#09090B] hover:bg-[#09090B] hover:text-white">Set ₹</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function syncViews() {
+        const player = getActivePlayer();
+        if (viewMode === 'PLAYER_VAULT' && !player) {
+          viewMode = 'PLAYER_GATE';
+        }
+
+        $('playerGateView')?.classList.toggle('hidden', viewMode !== 'PLAYER_GATE');
+        $('playerVaultView')?.classList.toggle('hidden', viewMode !== 'PLAYER_VAULT');
+        $('adminGateView')?.classList.toggle('hidden', viewMode !== 'ADMIN_GATE');
+        $('adminDashboardView')?.classList.toggle('hidden', viewMode !== 'ADMIN_DASHBOARD');
+        $('switchVaultBtn')?.classList.toggle('hidden', !activePlayerPin || viewMode === 'PLAYER_GATE');
+
+        const dot = $('lockStatusDot');
+        const statusText = $('lockStatusText');
+        if (viewMode === 'ADMIN_DASHBOARD') {
+          if (dot) dot.className = 'inline-block h-2.5 w-2.5 rounded-full bg-[#09090B]';
+          if (statusText) statusText.textContent = 'ADMIN 2467';
+        } else if (viewMode === 'PLAYER_VAULT' && player) {
+          if (dot) dot.className = 'inline-block h-2.5 w-2.5 rounded-full bg-[#09090B]';
+          const tag = player.label ? `${player.label} · ` : '';
+          if (statusText) statusText.textContent = `UNLOCKED · ${tag}••••${player.pin.slice(-2)}`;
+          if ($('activePlayerLabel')) {
+            $('activePlayerLabel').textContent = player.label
+              ? `${player.label} (••••${player.pin.slice(-2)})`
+              : `PIN ••••${player.pin.slice(-2)}`;
+          }
+          if ($('liveBalanceValue')) $('liveBalanceValue').textContent = `₹${player.balance}`;
+        } else {
+          if (dot) dot.className = 'inline-block h-2.5 w-2.5 rounded-full bg-zinc-400';
+          if (statusText) statusText.textContent = 'LOCKED';
+        }
+
+        if (viewMode === 'ADMIN_DASHBOARD') {
+          renderAdminCodes();
+          renderAdminPlayers();
+        }
+        syncPinDisplays();
+      }
+
+      function generateOneTimeCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let code = '';
+        do {
+          const part = (n) => Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+          code = `GHOP-${part(4)}-${part(4)}`;
+        } while (codesMap.has(code));
+        return code;
+      }
+
+      // Single document-level change delegation (file upload)
+      document.addEventListener('change', (e) => {
+        const input = e.target;
+        if (!input || input.id !== 'cardUploadInput') return;
+        const file = input.files && input.files[0];
+        if (!file) return;
+        try {
+          if (uploadedCardUrl) URL.revokeObjectURL(uploadedCardUrl);
+          uploadedCardUrl = URL.createObjectURL(file);
+          const img = $('vaultCardImage');
+          const fb = $('vaultCardFallback');
+          if (img) {
+            img.src = uploadedCardUrl;
+            img.classList.remove('hidden');
+          }
+          fb?.classList.add('hidden');
+          SFX.unlock();
+          setBanner(`Card image loaded: ${file.name}`);
+        } catch {
+          setBanner('Could not load image.');
+        }
+      });
+
+      // Single document-level input delegation (search + custom delta)
+      document.addEventListener('input', (e) => {
+        const input = e.target;
+        if (!input) return;
+        if (input.id === 'adminPlayerSearchInput') {
+          playerSearchQuery = input.value || '';
+          if (viewMode === 'ADMIN_DASHBOARD') renderAdminPlayers();
+        } else if (input.id === 'adminCustomDeltaInput') {
+          if (viewMode === 'ADMIN_DASHBOARD') renderAdminPlayers();
+        }
+      });
+
+      // Single document-level click delegation
+      document.addEventListener('click', (e) => {
+        const target = e.target && typeof e.target.closest === 'function'
+          ? e.target.closest('[data-action]')
+          : null;
+        if (!target) return;
+        const action = target.dataset.action;
+
+        switch (action) {
+          case 'toggle-sound': {
+            soundEnabled = !soundEnabled;
+            if ($('soundToggleBtn')) $('soundToggleBtn').textContent = soundEnabled ? '🔊' : '🔇';
+            if (soundEnabled) SFX.key();
+            break;
+          }
+          case 'keypad': {
+            if (autoVerifyLock) return;
+            const key = target.dataset.key || '';
+            const t = target.dataset.target || '';
+            if (!Object.prototype.hasOwnProperty.call(pinBuffers, t)) return;
+            if (key === 'CLR') {
+              pinBuffers[t] = '';
+              SFX.erase();
+            } else if (key === 'DEL') {
+              pinBuffers[t] = pinBuffers[t].slice(0, -1);
+              SFX.erase();
+            } else if (/^\d$/.test(key) && pinBuffers[t].length < 4) {
+              pinBuffers[t] += key;
+              SFX.key();
+            }
+            syncPinDisplays();
+            if (pinBuffers[t].length === 4) {
+              if (t === 'playerGate') attemptPlayerAutoUnlock();
+              if (t === 'adminGate') attemptAdminAutoUnlock();
+            }
+            break;
+          }
+          case 'lock-player': {
+            activePlayerPin = null;
+            pinBuffers.withdraw = '';
+            viewMode = 'PLAYER_GATE';
+            SFX.erase();
+            syncViews();
+            setBanner('Vault locked.');
+            break;
+          }
+          case 'redeem-code': {
+            const player = getActivePlayer();
+            if (!player) return;
+            const code = ($('redeemCodeInput')?.value || '').trim().toUpperCase();
+            if (!code) {
+              setBanner('Enter a redeem code first.');
+              SFX.error();
+              return;
+            }
+            const entry = codesMap.get(code);
+            if (!entry) {
+              setBanner('Invalid or expired redeem code.');
+              SFX.error();
+              return;
+            }
+            if (entry.status !== 'AVAILABLE') {
+              setBanner(`Code ${code} is already ${entry.status}.`);
+              SFX.error();
+              return;
+            }
+            entry.status = 'USED';
+            player.balance += entry.amount;
+            if ($('redeemCodeInput')) $('redeemCodeInput').value = '';
+            SFX.success();
+            syncViews();
+            setBanner(`Redeemed ${code}! +₹${entry.amount} credited to vault.`);
+            break;
+          }
+          case 'instant-withdraw': {
+            const player = getActivePlayer();
+            if (!player) return;
+            const amt = Math.floor(Number($('withdrawAmountInput')?.value) || 0);
+            if (amt <= 0) {
+              setBanner('Enter a valid withdrawal amount.');
+              SFX.error();
+              return;
+            }
+            if (pinBuffers.withdraw !== player.pin) {
+              setBanner('PIN mismatch! Enter your 4-digit PIN on the keypad.');
+              SFX.error();
+              return;
+            }
+            if (player.balance < amt) {
+              setBanner(`Insufficient balance (₹${player.balance}).`);
+              SFX.error();
+              return;
+            }
+            player.balance -= amt;
+            pinBuffers.withdraw = '';
+            if ($('withdrawAmountInput')) $('withdrawAmountInput').value = '';
+            SFX.success();
+            syncViews();
+            setBanner(`Instant withdrawal complete: -₹${amt} deducted.`);
+            break;
+          }
+          case 'open-admin-gate': {
+            pinBuffers.adminGate = '';
+            setInlineError('adminGateError', '');
+            setAutoTip('adminGateAutoTip', 'Auto-unlock triggers on 4th digit.');
+            viewMode = 'ADMIN_GATE';
+            SFX.key();
+            syncViews();
+            break;
+          }
+          case 'exit-admin': {
+            pinBuffers.adminGate = '';
+            editingPlayerPin = null;
+            viewMode = activePlayerPin ? 'PLAYER_VAULT' : 'PLAYER_GATE';
+            SFX.erase();
+            syncViews();
+            break;
+          }
+          case 'admin-generate-code': {
+            const amt = Math.floor(Number($('adminCodeAmountInput')?.value) || 0);
+            if (amt <= 0) {
+              setBanner('Enter a positive rupee amount.');
+              SFX.error();
+              return;
+            }
+            const code = generateOneTimeCode();
+            codesMap.set(code, { amount: amt, status: 'AVAILABLE', createdAt: Date.now() });
+            SFX.success();
+            renderAdminCodes();
+            setBanner(`Generated one-time code ${code} for ₹${amt}.`);
+            break;
+          }
+          case 'expire-code': {
+            const code = target.dataset.code || '';
+            const meta = codesMap.get(code);
+            if (meta && meta.status === 'AVAILABLE') {
+              meta.status = 'EXPIRED';
+              SFX.erase();
+              renderAdminCodes();
+              setBanner(`Expired code ${code}.`);
+            }
+            break;
+          }
+          case 'expire-all-codes': {
+            for (const meta of codesMap.values()) {
+              if (meta.status === 'AVAILABLE') meta.status = 'EXPIRED';
+            }
+            SFX.erase();
+            renderAdminCodes();
+            setBanner('All remaining available codes have been expired.');
+            break;
+          }
+          case 'copy-code': {
+            const code = target.dataset.code || '';
+            copyText(code, () => {
+              SFX.key();
+              setBanner(`Copied ${code}.`);
+            });
+            break;
+          }
+          case 'edit-player': {
+            const pin = target.dataset.pin || '';
+            const account = playersByPin.get(pin);
+            if (!account) return;
+            editingPlayerPin = pin;
+            if ($('adminPlayerPinInput')) $('adminPlayerPinInput').value = account.pin;
+            if ($('adminPlayerNameInput')) $('adminPlayerNameInput').value = account.label || '';
+            if ($('adminPlayerBalanceInput')) $('adminPlayerBalanceInput').value = '';
+            if ($('adminAccountFormTitle')) $('adminAccountFormTitle').textContent = `Editing PIN ••••${pin.slice(-2)}`;
+            SFX.key();
+            setBanner(`Loaded PIN ••••${pin.slice(-2)} for editing.`);
+            break;
+          }
+          case 'reset-admin-account-form': {
+            editingPlayerPin = null;
+            if ($('adminPlayerPinInput')) $('adminPlayerPinInput').value = '';
+            if ($('adminPlayerNameInput')) $('adminPlayerNameInput').value = '';
+            if ($('adminPlayerBalanceInput')) $('adminPlayerBalanceInput').value = '';
+            if ($('adminAccountFormTitle')) $('adminAccountFormTitle').textContent = 'Register / Edit PIN Account';
+            SFX.erase();
+            break;
+          }
+          case 'admin-save-player': {
+            const pin = ($('adminPlayerPinInput')?.value || '').trim();
+            const label = ($('adminPlayerNameInput')?.value || '').trim().toUpperCase();
+            const initBal = Math.max(0, Math.floor(Number($('adminPlayerBalanceInput')?.value) || 0));
+            if (!/^\d{4}$/.test(pin)) {
+              setBanner('Enter a valid 4-digit PIN.');
+              SFX.error();
+              return;
+            }
+
+            if (editingPlayerPin && playersByPin.has(editingPlayerPin)) {
+              const oldAcc = playersByPin.get(editingPlayerPin);
+              playersByPin.delete(editingPlayerPin);
+              if (revealedPins.has(editingPlayerPin)) {
+                revealedPins.delete(editingPlayerPin);
+                revealedPins.add(pin);
+              }
+              const nextBal = oldAcc.balance + initBal;
+              playersByPin.set(pin, {
+                pin,
+                label: label || oldAcc.label || '',
+                balance: nextBal
+              });
+              if (activePlayerPin === editingPlayerPin) activePlayerPin = pin;
+              editingPlayerPin = null;
+              if ($('adminAccountFormTitle')) $('adminAccountFormTitle').textContent = 'Register / Edit PIN Account';
+              setBanner(`Updated account to PIN ••••${pin.slice(-2)} (₹${nextBal}).`);
+            } else {
+              const existing = playersByPin.get(pin);
+              playersByPin.set(pin, {
+                pin,
+                label: label || (existing ? existing.label : ''),
+                balance: existing ? existing.balance + initBal : initBal
+              });
+              setBanner(`Saved PIN account ••••${pin.slice(-2)}.`);
+            }
+
+            if ($('adminPlayerNameInput')) $('adminPlayerNameInput').value = '';
+            if ($('adminPlayerPinInput')) $('adminPlayerPinInput').value = '';
+            if ($('adminPlayerBalanceInput')) $('adminPlayerBalanceInput').value = '';
+            SFX.success();
+            renderAdminPlayers();
+            syncViews();
+            break;
+          }
+          case 'toggle-player-pin': {
+            const pin = target.dataset.pin || '';
+            if (!pin) return;
+            if (revealedPins.has(pin)) revealedPins.delete(pin);
+            else revealedPins.add(pin);
+            SFX.key();
+            renderAdminPlayers();
+            break;
+          }
+          case 'toggle-all-pins': {
+            const allPins = Array.from(playersByPin.keys());
+            if (!allPins.length) return;
+            const allShown = allPins.every((k) => revealedPins.has(k));
+            revealedPins.clear();
+            if (!allShown) allPins.forEach((k) => revealedPins.add(k));
+            SFX.key();
+            renderAdminPlayers();
+            break;
+          }
+          case 'admin-adjust': {
+            const pin = target.dataset.pin || '';
+            const delta = Number(target.dataset.delta || 0);
+            const player = playersByPin.get(pin);
+            if (!player || !Number.isFinite(delta)) return;
+            player.balance = Math.max(0, player.balance + delta);
+            SFX.key();
+            renderAdminPlayers();
+            syncViews();
+            setBanner(`Adjusted PIN ••••${pin.slice(-2)} balance by ${delta >= 0 ? '+' : ''}₹${delta}.`);
+            break;
+          }
+          case 'admin-set-balance': {
+            const pin = target.dataset.pin || '';
+            const player = playersByPin.get(pin);
+            if (!player) return;
+            const exact = Math.max(0, Math.floor(Number($('adminPlayerBalanceInput')?.value) || 0));
+            player.balance = exact;
+            SFX.key();
+            renderAdminPlayers();
+            syncViews();
+            setBanner(`Set PIN ••••${pin.slice(-2)} balance to ₹${exact}.`);
+            break;
+          }
+          case 'remove-player': {
+            const pin = target.dataset.pin || '';
+            if (!playersByPin.has(pin)) return;
+            playersByPin.delete(pin);
+            revealedPins.delete(pin);
+            if (editingPlayerPin === pin) editingPlayerPin = null;
+            if (activePlayerPin === pin) {
+              activePlayerPin = null;
+              pinBuffers.withdraw = '';
+              viewMode = 'ADMIN_DASHBOARD';
+              setBanner(`Removed active PIN account ••••${pin.slice(-2)} — vault locked.`);
+            } else {
+              setBanner(`Removed PIN account ••••${pin.slice(-2)}.`);
+            }
+            SFX.erase();
+            renderAdminPlayers();
+            syncViews();
+            break;
+          }
+          default:
+            break;
+        }
+      });
+
+      // Initialize ATM keypads & views
+      renderKeypad('playerGateKeypad', 'playerGate');
+      renderKeypad('withdrawKeypad', 'withdraw');
+      renderKeypad('adminGateKeypad', 'adminGate');
+      syncViews();
+    })();
+  </script>
+</body>
+</html>
